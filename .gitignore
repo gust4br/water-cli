@@ -1,0 +1,8 @@
+# Dependencies
+node_modules/
+
+# Visual Studio
+.vs/
+
+# Logs
+*.log

@@ -3,6 +3,16 @@
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
+const notifier = require('node-notifier');
+const ICON = path.join(__dirname, 'assets', 'water.png');
+
+const NOTIFICATION = {
+  title: 'Hora de beber água!',
+  message: 'Está na hora de se hidratar. Que tal mais um gole?',
+  icon: ICON,
+  sound: 'Notification.Looping.Alarm2'
+};
+
 const FILE = path.join(__dirname, 'water.json');
 const DEFAULT_GOAL = 2000;
 const REMIND_MIN = 60; // minutes without a drink before nudging
@@ -147,14 +157,28 @@ async function main() {
   await animate(0, total());
   await status();
 
-  // reminder: no drink for REMIND_MIN while under goal -> bell + nudge on pinned row 2 (cleared by next pin)
-  const started = Date.now();
-  setInterval(() => {
-    const { goal, log } = db[day];
-    const last = log.length ? new Date(`${day}T${log[log.length - 1].t}`).getTime() : started;
-    if (total() >= goal || Date.now() - Math.max(last, started) < REMIND_MIN * 60000) return;
-    process.stdout.write(`\x1b]0;💧 time to drink!\x07\x07\x1b7\x1b[2;1H\x1b[2K${c(33, '💧 time to drink! /add 250')}\x1b8`);
-  }, 60000).unref();
+// reminder: native Windows notification when under goal
+const started = Date.now();
+
+setInterval(() => {
+  const { goal, log } = db[day];
+
+  const last = log.length
+    ? new Date(`${day}T${log[log.length - 1].t}`).getTime()
+    : started;
+
+  if (total() >= goal || Date.now() - Math.max(last, started) < REMIND_MIN * 60000) {
+    return;
+  }
+
+    notifier.notify({
+        ...NOTIFICATION,
+        wait: false
+    });
+
+  process.stdout.write(`\x1b7\x1b[2;1H\x1b[2K${c(33, '💧 Hora de beber água! /add 250')}\x1b8`);
+
+}, 5 * 60000).unref();
 
   for (;;) {
     // a session left open past midnight rolls over to a new day's file entry on restart; keep simple
